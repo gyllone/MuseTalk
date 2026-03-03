@@ -7,8 +7,9 @@ CheckpointsDir="models"
 mkdir -p models/musetalk models/musetalkV15 models/syncnet models/dwpose models/face-parse-bisent models/sd-vae models/whisper
 
 # Install required packages
-pip install -U "huggingface_hub[cli]"
-pip install gdown
+# Keep huggingface_hub < 1.0 for transformers/tokenizers compatibility.
+conda run -n MuseTalk python -m pip install "huggingface_hub[cli]==0.22.2"
+conda run -n MuseTalk python -m pip install gdown
 
 # Set HuggingFace mirror endpoint
 export HF_ENDPOINT=https://hf-mirror.com

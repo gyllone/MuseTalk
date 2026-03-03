@@ -156,32 +156,50 @@ conda activate MuseTalk
 ```
 
 ### Install PyTorch 2.0.1
-Choose one of the following installation methods:
+Choose one installation method only (`pip` or `conda`). Do not mix them in the same environment.
 
 ```shell
-# Option 1: Using pip
-pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
+# Option 1: Using pip (recommended for this repo)
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 
 # Option 2: Using conda
 conda install pytorch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 pytorch-cuda=11.8 -c pytorch -c nvidia
 ```
 
+Verify your PyTorch installation before continuing:
+```shell
+python -c "import torch; print(torch.__version__, torch.version.cuda)"
+```
+If this command fails, reinstall PyTorch in a clean environment before installing other dependencies.
+
 ### Install Dependencies
 Install the remaining required packages:
 
 ```shell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ### Install MMLab Packages
 Install the MMLab ecosystem packages:
 
 ```bash
-pip install --no-cache-dir -U openmim
-mim install mmengine
-mim install "mmcv==2.0.1"
-mim install "mmdet==3.1.0"
-mim install "mmpose==1.1.0"
+# Must be torch 2.0.1 before MMLab installation
+python -c "import torch; print(torch.__version__, torch.version.cuda)"
+
+python -m pip install --no-cache-dir -U openmim
+python -m mim install mmengine
+python -m mim install "mmcv==2.0.1"
+python -m mim install "mmdet==3.1.0"
+python -m mim install "mmpose==1.1.0"
+```
+
+Expected output for the version check should start with `2.0.1` (for example: `2.0.1+cu118 11.8`).
+If the version is not `2.0.1`, reinstall PyTorch first, then continue.
+
+If `python -m mim` fails with a PyTorch import error, re-check PyTorch first:
+```bash
+python -c "import torch; print(torch.__version__, torch.version.cuda)"
 ```
 
 ### Setup FFmpeg
