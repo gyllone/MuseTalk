@@ -202,6 +202,32 @@ If `python -m mim` fails with a PyTorch import error, re-check PyTorch first:
 python -c "import torch; print(torch.__version__, torch.version.cuda)"
 ```
 
+If `python -m mim` fails with `ModuleNotFoundError: No module named 'pkg_resources'`,
+fix `setuptools` first (recommended version for this repo):
+```bash
+python -m pip install "setuptools==60.2.0" wheel
+python -c "import pkg_resources; print('pkg_resources ok')"
+```
+
+If installing `mmpose==1.1.0` fails with:
+`ERROR: Failed to build 'chumpy'` and `ModuleNotFoundError: No module named 'pip'`,
+install `chumpy` first, then retry:
+```bash
+# Recommended (more stable on Linux servers)
+conda install -y -c conda-forge chumpy
+python -m mim install "mmpose==1.1.0"
+```
+
+Alternative using pip only:
+```bash
+python -m pip install -U pip setuptools wheel
+python -m pip install --no-build-isolation "chumpy==0.70"
+python -m mim install "mmpose==1.1.0"
+```
+
+Note: avoid upgrading `setuptools` to a newer major version in this environment.
+`openxlab` depends on `setuptools~=60.2.0`, and higher versions may introduce conflicts.
+
 ### Setup FFmpeg
 1. [Download](https://github.com/BtbN/FFmpeg-Builds/releases) the ffmpeg-static package
 

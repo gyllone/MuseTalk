@@ -33,9 +33,13 @@ ProjectDir = os.path.abspath(os.path.dirname(__file__))
 CheckpointsDir = os.path.join(ProjectDir, "models")
 
 @torch.no_grad()
-def debug_inpainting(video_path, bbox_shift, extra_margin=10, parsing_mode="jaw", 
+def debug_inpainting(video_path, image_path, bbox_shift, extra_margin=10, parsing_mode="jaw", 
                     left_cheek_width=90, right_cheek_width=90):
     """Debug inpainting parameters, only process the first frame"""
+    source_path = image_path if isinstance(image_path, str) and image_path else video_path
+    if not isinstance(source_path, str) or not source_path:
+        return None, "Please upload a reference image or video."
+
     # Set default parameters
     args_dict = {
         "result_dir": './results/debug', 
@@ -57,12 +61,14 @@ def debug_inpainting(video_path, bbox_shift, extra_margin=10, parsing_mode="jaw"
     os.makedirs(args.result_dir, exist_ok=True)
     
     # Read first frame
-    if get_file_type(video_path) == "video":
-        reader = imageio.get_reader(video_path)
+    if get_file_type(source_path) == "video":
+        reader = imageio.get_reader(source_path)
         first_frame = reader.get_data(0)
         reader.close()
     else:
-        first_frame = cv2.imread(video_path)
+        first_frame = cv2.imread(source_path)
+        if first_frame is None:
+            return None, f"Unable to read reference input: {source_path}"
         first_frame = cv2.cvtColor(first_frame, cv2.COLOR_BGR2RGB)
     
     # Save first frame
@@ -181,8 +187,12 @@ def fast_check_ffmpeg():
 
 
 @torch.no_grad()
-def inference(audio_path, video_path, bbox_shift, extra_margin=10, parsing_mode="jaw", 
+def inference(audio_path, video_path, image_path, bbox_shift, extra_margin=10, parsing_mode="jaw", 
               left_cheek_width=90, right_cheek_width=90, progress=gr.Progress(track_tqdm=True)):
+    source_path = image_path if isinstance(image_path, str) and image_path else video_path
+    if not isinstance(source_path, str) or not source_path:
+        raise ValueError("Please upload a reference image or video.")
+
     # Set default parameters, aligned with inference.py
     args_dict = {
         "result_dir": './results/output', 
@@ -204,7 +214,7 @@ def inference(audio_path, video_path, bbox_shift, extra_margin=10, parsing_mode=
     if not fast_check_ffmpeg():
         print("Warning: Unable to find ffmpeg, please ensure ffmpeg is properly installed")
 
-    input_basename = os.path.basename(video_path).split('.')[0]
+    input_basename = os.path.basename(source_path).split('.')[0]
     audio_basename = os.path.basename(audio_path).split('.')[0]
     output_basename = f"{input_basename}_{audio_basename}"
     
@@ -223,21 +233,34 @@ def inference(audio_path, video_path, bbox_shift, extra_margin=10, parsing_mode=
         output_vid_name = os.path.join(temp_dir, args.output_vid_name)
         
     ############################################## extract frames from source video ##############################################
-    if get_file_type(video_path) == "video":
+    if get_file_type(source_path) == "video":
         save_dir_full = os.path.join(temp_dir, input_basename)
         os.makedirs(save_dir_full, exist_ok=True)
         # Read video
-        reader = imageio.get_reader(video_path)
+        reader = imageio.get_reader(source_path)
 
         # Save images
         for i, im in enumerate(reader):
             imageio.imwrite(f"{save_dir_full}/{i:08d}.png", im)
         input_img_list = sorted(glob.glob(os.path.join(save_dir_full, '*.[jpJP][pnPN]*[gG]')))
-        fps = get_video_fps(video_path)
-    else: # input img folder
-        input_img_list = glob.glob(os.path.join(video_path, '*.[jpJP][pnPN]*[gG]'))
+        fps = get_video_fps(source_path)
+    elif os.path.isfile(source_path):
+        save_dir_full = os.path.join(temp_dir, input_basename)
+        os.makedirs(save_dir_full, exist_ok=True)
+        single_img_path = os.path.join(save_dir_full, "00000000.png")
+        img = cv2.imread(source_path)
+        if img is None:
+            raise FileNotFoundError(f"Unable to read reference image: {source_path}")
+        cv2.imwrite(single_img_path, img)
+        input_img_list = [single_img_path]
+        fps = args.fps
+    else:  # input img folder
+        input_img_list = glob.glob(os.path.join(source_path, '*.[jpJP][pnPN]*[gG]'))
         input_img_list = sorted(input_img_list, key=lambda x: int(os.path.splitext(os.path.basename(x))[0]))
         fps = args.fps
+
+    if len(input_img_list) == 0:
+        raise FileNotFoundError(f"No valid image frames found in reference input: {source_path}")
         
     ############################################## extract audio feature ##############################################
     # Extract audio features
@@ -502,7 +525,8 @@ with gr.Blocks(css=css) as demo:
     with gr.Row():
         with gr.Column():
             audio = gr.Audio(label="Drving Audio",type="filepath")
-            video = gr.Video(label="Reference Video",sources=['upload'])
+            video = gr.Video(label="Reference Video (optional)",sources=['upload'])
+            image = gr.Image(label="Reference Image (optional)", type="filepath", sources=['upload'])
             bbox_shift = gr.Number(label="BBox_shift value, px", value=0)
             extra_margin = gr.Slider(label="Extra Margin", minimum=0, maximum=40, value=10, step=1)
             parsing_mode = gr.Radio(label="Parsing Mode", choices=["jaw", "raw"], value="jaw")
@@ -526,6 +550,7 @@ with gr.Blocks(css=css) as demo:
         inputs=[
             audio,
             video,
+            image,
             bbox_shift,
             extra_margin,
             parsing_mode,
@@ -538,6 +563,7 @@ with gr.Blocks(css=css) as demo:
         fn=debug_inpainting,
         inputs=[
             video,
+            image,
             bbox_shift,
             extra_margin,
             parsing_mode,
